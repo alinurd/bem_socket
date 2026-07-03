@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>bemSocket — Admin Panel</title>
+  <style>
+    :root {
+      --primary: #6366f1; --primary-d: #4f46e5;
+      --success: #22c55e; --danger: #ef4444; --warning: #f59e0b; --info: #38bdf8;
+      --bg: #0f172a; --s1: #1e293b; --s2: #334155; --s3: #475569;
+      --text: #e2e8f0; --muted: #94a3b8;
+      --font: 'Segoe UI', system-ui, sans-serif;
+      --radius: 8px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ── Header ─────────────────────────────────────────── */
+    .topbar {
+      background: var(--s1); border-bottom: 1px solid var(--s3);
+      padding: 0 20px; height: 52px;
+      display: flex; align-items: center; gap: 14px; position: sticky; top: 0; z-index: 50;
+    }
+    .logo { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .logo span { font-weight: 400; color: var(--muted); font-size: 12px; }
+    .srv-status { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--s3); flex-shrink: 0; }
+    .dot.ok  { background: var(--success); box-shadow: 0 0 6px var(--success); }
+    .dot.err { background: var(--danger); }
+    .dot.pulse { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.3} }
+
+    .ml-auto { margin-left: auto; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+    /* ── Auth bar ────────────────────────────────────────── */
+    .authbar {
+      background: var(--s1); border-bottom: 1px solid var(--s3);
+      padding: 10px 20px; display: flex; align-items: center; gap: 10px;
+    }
+    .authbar label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .authbar input { flex: 1; max-width: 420px; }
+
+    /* ── Layout ──────────────────────────────────────────── */
+    .layout { display: flex; height: calc(100vh - 52px); overflow: hidden; }
+    .sidebar { width: 220px; min-width: 220px; background: var(--s1); border-right: 1px solid var(--s3); overflow-y: auto; display: flex; flex-direction: column; }
+    .main { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+
+    /* ── Sidebar nav ─────────────────────────────────────── */
+    .nav-section { padding: 14px 12px 4px; font-size: 10px; font-weight: 700; letter-spacing:.08em; text-transform: uppercase; color: var(--muted); }
+    .nav-item {
+      padding: 8px 14px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 9px;
+      color: var(--muted); border-left: 3px solid transparent; user-select: none;
+      transition: color .15s, background .15s;
+    }
+    .nav-item:hover  { background: var(--s2); color: var(--text); }
+    .nav-item.active { background: rgba(99,102,241,.12); color: var(--primary); border-left-color: var(--primary); }
+    .nav-item .badge-count { margin-left: auto; background: var(--s2); color: var(--muted); border-radius: 10px; padding: 1px 7px; font-size: 10px; }
+    .nav-item.active .badge-count { background: rgba(99,102,241,.3); color: var(--primary); }
+
+    .app-list { display: flex; flex-direction: column; }
+    .app-nav  { padding: 7px 14px 7px 34px; font-size: 12px; cursor: pointer; color: var(--muted); user-select: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .app-nav:hover  { background: var(--s2); color: var(--text); }
+    .app-nav.active { color: var(--primary); }
+
+    /* ── Forms / inputs ──────────────────────────────────── */
+    input, select, textarea {
+      width: 100%; padding: 7px 10px; background: var(--bg); border: 1px solid var(--s3);
+      border-radius: 6px; color: var(--text); font-size: 12px; font-family: var(--font); outline: none;
+    }
+    input:focus { border-color: var(--primary); }
+
+    /* ── Buttons ─────────────────────────────────────────── */
+    button {
+      padding: 7px 14px; border: none; border-radius: 6px; cursor: pointer;
+      font-size: 12px; font-weight: 500; font-family: var(--font); transition: opacity .15s;
+    }
+    button:hover { opacity: .85; }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-ghost   { background: var(--s2); color: var(--text); }
+    .btn-danger  { background: var(--danger); color: #fff; }
+    .btn-sm      { padding: 4px 9px; font-size: 11px; }
+
+    /* ── Cards ───────────────────────────────────────────── */
+    .card { background: var(--s1); border: 1px solid var(--s3); border-radius: var(--radius); overflow: hidden; }
+    .card-head { padding: 10px 16px; border-bottom: 1px solid var(--s3); display: flex; align-items: center; justify-content: space-between; }
+    .card-head h3 { font-size: 13px; font-weight: 600; }
+    .card-body { padding: 14px 16px; }
+
+    /* ── Stat cards ──────────────────────────────────────── */
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+    .stat-card { background: var(--s1); border: 1px solid var(--s3); border-radius: var(--radius); padding: 16px; }
+    .stat-card .label { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .stat-card .value { font-size: 28px; font-weight: 700; line-height: 1; }
+    .stat-card .sub   { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .stat-card.accent-green { border-top: 3px solid var(--success); }
+    .stat-card.accent-blue  { border-top: 3px solid var(--primary); }
+    .stat-card.accent-warn  { border-top: 3px solid var(--warning); }
+    .stat-card.accent-info  { border-top: 3px solid var(--info); }
+
+    /* ── Tables ──────────────────────────────────────────── */
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { padding: 8px 12px; text-align: left; font-size: 10px; font-weight: 700; letter-spacing:.06em; text-transform: uppercase; color: var(--muted); background: var(--s2); border-bottom: 1px solid var(--s3); }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--s3); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,.02); }
+    .mono { font-family: monospace; font-size: 11px; color: var(--muted); }
+
+    /* ── Badges ──────────────────────────────────────────── */
+    .badge { display:inline-block; padding:2px 7px; border-radius:10px; font-size:10px; font-weight:600; }
+    .badge-green   { background:rgba(34,197,94,.15);  color:var(--success); }
+    .badge-blue    { background:rgba(99,102,241,.15); color:var(--primary); }
+    .badge-yellow  { background:rgba(245,158,11,.15); color:var(--warning); }
+    .badge-gray    { background:rgba(148,163,184,.1); color:var(--muted);   }
+    .badge-online  { background:rgba(34,197,94,.2);   color:var(--success); }
+
+    /* ── Avatar ──────────────────────────────────────────── */
+    .avatar { width:30px; height:30px; border-radius:50%; background:var(--primary); display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:#fff; flex-shrink:0; }
+
+    /* ── Member grid ─────────────────────────────────────── */
+    .member-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .member-chip {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--s2); border: 1px solid var(--s3); border-radius: 20px;
+      padding: 5px 12px 5px 6px; font-size: 12px;
+    }
+
+    /* ── Channel list ────────────────────────────────────── */
+    .ch-item { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--s3); }
+    .ch-item:last-child { border-bottom:none; }
+    .ch-icon { width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+    .ch-icon.public   { background:rgba(148,163,184,.12); }
+    .ch-icon.private  { background:rgba(99,102,241,.12); }
+    .ch-icon.presence { background:rgba(34,197,94,.12); }
+
+    /* ── Sections ────────────────────────────────────────── */
+    .section-title { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+
+    /* ── Panes ───────────────────────────────────────────── */
+    .pane { display: none; flex-direction: column; gap: 20px; }
+    .pane.active { display: flex; }
+
+    /* ── Misc ────────────────────────────────────────────── */
+    .empty { text-align:center; color:var(--muted); font-size:12px; padding:28px; }
+    .refresh-info { font-size:11px; color:var(--muted); }
+    .pill-row { display:flex; flex-wrap:wrap; gap:6px; }
+    code { font-family:monospace; font-size:11px; background:var(--bg); padding:2px 5px; border-radius:3px; color:var(--warning); }
+    .flex { display:flex; align-items:center; gap:8px; }
+    .mt-1 { margin-top:4px; }
+    .text-muted { color:var(--muted); font-size:11px; }
+    ::-webkit-scrollbar { width:5px; height:5px; }
+    ::-webkit-scrollbar-thumb { background:var(--s3); border-radius:3px; }
+
+    .page-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+    .page-title  { font-size:18px; font-weight:700; }
+    .page-sub    { font-size:12px; color:var(--muted); }
+
+    /* ── Credential boxes ────────────────────────────────── */
+    .cred-box { background:var(--bg); border:1px solid var(--s3); border-radius:6px; padding:10px 12px; }
+    .cred-label { font-size:10px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
+    .cred-value { font-family:monospace; font-size:11px; color:var(--text); word-break:break-all; line-height:1.6; }
+    .cred-row   { display:flex; align-items:flex-start; gap:8px; }
+    .cred-row .cred-value { flex:1; }
+    .copy-btn   { padding:3px 8px; font-size:10px; background:var(--s2); color:var(--muted); border:1px solid var(--s3); border-radius:4px; cursor:pointer; white-space:nowrap; flex-shrink:0; }
+    .copy-btn:hover { color:var(--text); }
+    .copy-btn.copied { color:var(--success); border-color:var(--success); }
+
+    .token-output { background:var(--bg); border:1px solid var(--primary); border-radius:6px; padding:10px 12px; }
+    .token-output textarea { background:transparent; border:none; font-family:monospace; font-size:10px; resize:none; color:var(--text); line-height:1.5; }
+    .tag-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+    .tag { background:var(--s2); border:1px solid var(--s3); border-radius:4px; padding:2px 8px; font-size:10px; color:var(--muted); }
+
+    /* ── Modal ───────────────────────────────────────────── */
+    .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:100; display:flex; align-items:center; justify-content:center; }
+    .modal-overlay.hidden { display:none; }
+    .modal { background:var(--s1); border:1px solid var(--s3); border-radius:12px; width:520px; max-width:95vw; max-height:90vh; overflow-y:auto; }
+    .modal-head { padding:16px 20px; border-bottom:1px solid var(--s3); display:flex; align-items:center; justify-content:space-between; }
+    .modal-head h2 { font-size:15px; font-weight:700; }
+    .modal-body { padding:20px; display:flex; flex-direction:column; gap:14px; }
+    .modal-foot { padding:14px 20px; border-top:1px solid var(--s3); display:flex; justify-content:flex-end; gap:8px; }
+    .close-btn  { background:transparent; border:none; font-size:20px; color:var(--muted); cursor:pointer; padding:0 4px; line-height:1; }
+    .close-btn:hover { color:var(--danger); }
+    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .form-group label { display:block; font-size:11px; color:var(--muted); margin-bottom:4px; }
+
+    /* ── Reveal box (kredensial baru) ────────────────────── */
+    .reveal-box { background:var(--bg); border:2px solid var(--warning); border-radius:8px; padding:16px; }
+    .reveal-title { font-size:13px; font-weight:700; color:var(--warning); margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+    .reveal-item { margin-bottom:10px; }
+    .reveal-item label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin-bottom:4px; display:block; }
+    .reveal-item .val-row { display:flex; gap:8px; align-items:center; }
+    .reveal-item input { font-family:monospace; font-size:11px; background:var(--s2); border-color:var(--s3); }
+    .warn-banner { background:rgba(239,68,68,.1); border:1px solid var(--danger); border-radius:6px; padding:10px 14px; font-size:12px; color:var(--danger); }
+  </style>
+</head>
+<body>
+
+<!-- ══ TOP BAR ═══════════════════════════════════════════════════════════ -->
+<div class="topbar">
+  <div class="logo">⚡ RT Admin <span>v1.0</span></div>
+  <div class="srv-status">
+    <div id="srvDot" class="dot"></div>
+    <span id="srvText" style="font-size:12px;color:var(--muted)">–</span>
+  </div>
+  <div class="topbar-right ml-auto">
+    <span id="lastRefresh" class="refresh-info"></span>
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+      <input type="checkbox" id="autoRefresh" checked style="width:auto" />
+      Auto-refresh
+    </label>
+    <button class="btn-ghost btn-sm" onclick="refreshAll()">↻ Refresh</button>
+  </div>
+</div>
+
+<!-- ══ AUTH BAR ══════════════════════════════════════════════════════════ -->
+<div class="authbar">
+  <label>Server URL:</label>
+  <input id="serverUrl" value="http://localhost:8006" style="max-width:220px" />
+  <label>Admin Key:</label>
+  <input id="adminKey" type="password" value="admin_eb7e7af664a81e67d537a90b43e4601a59fd79e7bad52158" placeholder="ADMIN_API_KEY dari .env" style="max-width:300px" />
+  <button class="btn-primary" onclick="loadAll()">🔑 Masuk</button>
+  <span id="authErr" style="font-size:12px;color:var(--danger);display:none"></span>
+</div>
+
+<!-- ══ LAYOUT ════════════════════════════════════════════════════════════ -->
+<div class="layout">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="nav-section">Menu</div>
+    <div class="nav-item active" data-pane="overview" onclick="showPane('overview',this)">
+      🏠 Overview <span id="n-conn" class="badge-count">–</span>
+    </div>
+    <div class="nav-item" data-pane="connections" onclick="showPane('connections',this)">
+      👥 Connections <span id="n-conntab" class="badge-count">–</span>
+    </div>
+    <div class="nav-item" data-pane="channels" onclick="showPane('channels',this)">
+      📡 Channels <span id="n-ch" class="badge-count">–</span>
+    </div>
+    <div class="nav-item" data-pane="events" onclick="showPane('events',this)">
+      📋 Event Log <span id="n-ev" class="badge-count">–</span>
+    </div>
+    <div class="nav-item" data-pane="apps" onclick="showPane('apps',this)">
+      🏢 Apps
+    </div>
+    <div class="nav-item" data-pane="credentials" onclick="showPane('credentials',this)">
+      🔑 Credentials &amp; Token
+    </div>
+
+    <div class="nav-section" style="margin-top:8px">Apps</div>
+    <div id="appNavList" class="app-list">
+      <div style="padding:8px 14px;font-size:11px;color:var(--muted)">Belum dimuat</div>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- ── OVERVIEW ──────────────────────────────────────── -->
+    <div id="pane-overview" class="pane active">
+      <div>
+        <div class="page-header">
+          <div>
+            <div class="page-title">Overview</div>
+            <div class="page-sub">Ringkasan semua app</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="statCards" class="stat-grid">
+        <div class="stat-card accent-green">
+          <div class="label">Total Connections</div>
+          <div class="value" id="st-conn">–</div>
+          <div class="sub">socket aktif sekarang</div>
+        </div>
+        <div class="stat-card accent-blue">
+          <div class="label">Active Channels</div>
+          <div class="value" id="st-ch">–</div>
+          <div class="sub">channel dengan subscriber</div>
+        </div>
+        <div class="stat-card accent-warn">
+          <div class="label">Events (24h)</div>
+          <div class="value" id="st-ev">–</div>
+          <div class="sub">event dipublish</div>
+        </div>
+        <div class="stat-card accent-info">
+          <div class="label">Total Apps</div>
+          <div class="value" id="st-apps">–</div>
+          <div class="sub">tenant terdaftar</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Per-App Summary</h3></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>App</th><th>App ID</th><th>Status</th>
+                <th>Connections</th><th>Channels</th><th>Events 24h</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="overviewTable">
+              <tr><td colspan="7" class="empty">Belum dimuat</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CONNECTIONS ───────────────────────────────────── -->
+    <div id="pane-connections" class="pane">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Connections</div>
+          <div class="page-sub">Siapa saja yang sedang online</div>
+        </div>
+        <select id="connAppFilter" style="width:200px" onchange="loadConnections()">
+          <option value="">Semua App</option>
+        </select>
+      </div>
+
+      <div id="connCards" class="stat-grid" style="display:none">
+        <div class="stat-card accent-green">
+          <div class="label">Online Sekarang</div>
+          <div class="value" id="conn-total">–</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Active Connections</h3>
+          <button class="btn-ghost btn-sm" onclick="loadConnections()">↻</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>User ID</th><th>Socket ID</th><th>Connected At</th><th>Durasi</th></tr>
+            </thead>
+            <tbody id="connTable">
+              <tr><td colspan="5" class="empty">Pilih app atau muat data</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CHANNELS ──────────────────────────────────────── -->
+    <div id="pane-channels" class="pane">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Channels</div>
+          <div class="page-sub">Channel aktif + presence members</div>
+        </div>
+        <select id="chAppFilter" style="width:200px" onchange="loadChannels()">
+          <option value="">Pilih app…</option>
+        </select>
+      </div>
+
+      <div id="chContent">
+        <div class="empty card" style="padding:30px">Pilih app di dropdown atas.</div>
+      </div>
+    </div>
+
+    <!-- ── EVENT LOG ─────────────────────────────────────── -->
+    <div id="pane-events" class="pane">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Event Log</div>
+          <div class="page-sub">Riwayat event yang dipublish</div>
+        </div>
+        <div class="flex">
+          <select id="evAppFilter" style="width:200px" onchange="loadEvents()">
+            <option value="">Pilih app…</option>
+          </select>
+          <select id="evLimit" style="width:90px" onchange="loadEvents()">
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="200">200</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3 id="evTitle">Event Log</h3>
+          <button class="btn-ghost btn-sm" onclick="loadEvents()">↻</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr><th>Waktu</th><th>Channel</th><th>Event</th><th>Type</th><th>Delivered</th></tr>
+            </thead>
+            <tbody id="evTable">
+              <tr><td colspan="5" class="empty">Pilih app di dropdown atas.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── APPS ──────────────────────────────────────────── -->
+    <div id="pane-apps" class="pane">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Apps</div>
+          <div class="page-sub">Daftar tenant terdaftar</div>
+        </div>
+        <button class="btn-primary" onclick="showCreateModal()">➕ Buat App Baru</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Registered Apps</h3></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr><th>App ID</th><th>Nama</th><th>API Key</th><th>Algoritma</th><th>Status</th><th>Dibuat</th><th></th></tr>
+            </thead>
+            <tbody id="appsTable">
+              <tr><td colspan="7" class="empty">Belum dimuat</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CREDENTIALS & TOKEN ──────────────────────────── -->
+    <div id="pane-credentials" class="pane">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Credentials &amp; Token</div>
+          <div class="page-sub">API Key client + generate JWT untuk testing</div>
+        </div>
+        <select id="credAppSelect" style="width:220px" onchange="loadCredentials()">
+          <option value="">Pilih app…</option>
+        </select>
+      </div>
+
+      <div id="credContent">
+        <div class="card"><div class="card-body empty">Pilih app di dropdown atas.</div></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ══ MODAL: Buat App Baru ══════════════════════════════════════════════ -->
+<div id="modalCreate" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>➕ Buat App Baru</h2>
+      <button class="close-btn" onclick="closeModal('modalCreate')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Nama App *</label>
+          <input id="newAppName" placeholder="contoh: My Chat App" />
+        </div>
+        <div class="form-group">
+          <label>App ID (kosong = auto)</label>
+          <input id="newAppId" placeholder="app_xxx (opsional)" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>JWT Algorithm</label>
+          <select id="newAppAlg">
+            <option value="HS256">HS256 (default)</option>
+            <option value="RS256">RS256 (public key)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Status awal</label>
+          <select id="newAppStatus">
+            <option value="">active (default)</option>
+            <option value="disabled">disabled</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>JWT Secret / Public Key (kosong = auto-generate untuk HS256)</label>
+        <input id="newAppJwtSecret" placeholder="Biarkan kosong untuk auto-generate" />
+      </div>
+      <div id="createResult" style="display:none"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost" onclick="closeModal('modalCreate')">Batal</button>
+      <button class="btn-primary" id="btnCreate" onclick="doCreateApp()">✨ Buat App</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: Kredensial Baru (rotate / create result) ═══════════════════ -->
+<div id="modalCred" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modalCredTitle">Kredensial Baru</h2>
+      <button class="close-btn" onclick="closeModal('modalCred')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="warn-banner">⚠️ <strong>Simpan sekarang!</strong> Informasi ini tidak bisa dilihat lagi setelah dialog ini ditutup.</div>
+      <div id="modalCredContent"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-primary" onclick="closeModal('modalCred')">✅ Sudah Disimpan, Tutup</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════════════════════════════
+let BASE = 'http://localhost:8006';
+let AKEY = '';
+let apps = [];       // [{app_id, name, status, ...}]
+let autoTimer = null;
+
+// ════════════════════════════════════════════════════════════════════════════
+// API HELPER
+// ════════════════════════════════════════════════════════════════════════════
+async function api(path) {
+  const r = await fetch(BASE + path, { headers: { 'X-Admin-Key': AKEY } });
+  if (r.status === 401 || r.status === 403) throw new Error('Admin key salah / tidak diisi.');
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function apiPost(path, body) {
+  const r = await fetch(BASE + path, {
+    method: 'POST',
+    headers: { 'X-Admin-Key': AKEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) { const j = await r.json().catch(()=>{}); throw new Error(j?.error || `HTTP ${r.status}`); }
+  return r.json();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// LOAD ALL
+// ════════════════════════════════════════════════════════════════════════════
+async function loadAll() {
+  BASE = document.getElementById('serverUrl').value.trim().replace(/\/$/, '');
+  AKEY = document.getElementById('adminKey').value.trim();
+  hide('authErr');
+
+  try {
+    await checkHealth();
+    await loadApps();
+    await loadStats();
+    startAutoRefresh();
+  } catch (e) {
+    show('authErr');
+    document.getElementById('authErr').textContent = e.message;
+    setServer('err');
+  }
+}
+
+async function refreshAll() {
+  try {
+    await checkHealth();
+    await loadStats();
+    // Refresh pane aktif
+    const active = document.querySelector('.nav-item.active')?.dataset.pane;
+    if (active === 'connections') await loadConnections();
+    if (active === 'channels')    await loadChannels();
+    if (active === 'events')      await loadEvents();
+    document.getElementById('lastRefresh').textContent = 'Update: ' + now();
+  } catch (e) { console.warn(e); }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// HEALTH
+// ════════════════════════════════════════════════════════════════════════════
+async function checkHealth() {
+  const d = await fetch(BASE + '/api/v1/health').then(r => r.json());
+  setServer(d.status === 'healthy' ? 'ok' : 'err');
+  document.getElementById('srvText').textContent =
+    `${d.status}  ·  DB: ${d.db}  ·  Uptime: ${Math.floor(d.uptime/60)}m  ·  WS: ${d.connections} socket`;
+}
+
+function setServer(st) {
+  const d = document.getElementById('srvDot');
+  d.className = 'dot' + (st === 'ok' ? ' ok pulse' : st === 'err' ? ' err' : '');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// APPS
+// ════════════════════════════════════════════════════════════════════════════
+async function loadApps() {
+  const d = await api('/api/v1/admin/apps?limit=200');
+  apps = d.apps || [];
+
+  // Sidebar nav
+  const nav = document.getElementById('appNavList');
+  nav.innerHTML = apps.map(a =>
+    `<div class="app-nav" onclick="drillApp('${a.app_id}')" title="${esc(a.name)}">${esc(a.name)}</div>`
+  ).join('') || '<div style="padding:8px 14px;font-size:11px;color:var(--muted)">Tidak ada app</div>';
+
+  // Filter dropdowns
+  ['connAppFilter','chAppFilter','evAppFilter','credAppSelect'].forEach(id => {
+    const el = document.getElementById(id);
+    const cur = el.value;
+    el.innerHTML = '<option value="">Semua App / Pilih…</option>' +
+      apps.map(a => `<option value="${a.app_id}">${esc(a.name)}</option>`).join('');
+    if (cur) el.value = cur;
+  });
+
+  // Apps table
+  renderAppsTable();
+
+  document.getElementById('st-apps').textContent = apps.length;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// GLOBAL STATS
+// ════════════════════════════════════════════════════════════════════════════
+async function loadStats() {
+  const d = await api('/api/v1/admin/stats');
+  document.getElementById('st-conn').textContent  = d.total_connections;
+  document.getElementById('st-ch').textContent    = d.total_active_channels;
+  document.getElementById('n-conn').textContent   = d.total_connections;
+  document.getElementById('n-conntab').textContent = d.total_connections;
+  document.getElementById('n-ch').textContent     = d.total_active_channels;
+
+  const totalEv = (d.apps || []).reduce((s, a) => s + (a.events_24h || 0), 0);
+  document.getElementById('st-ev').textContent = totalEv;
+  document.getElementById('n-ev').textContent  = totalEv;
+
+  // Overview table
+  document.getElementById('overviewTable').innerHTML = (d.apps || []).length
+    ? (d.apps).map(a => `<tr>
+        <td><strong>${esc(a.name)}</strong></td>
+        <td class="mono">${esc(a.app_id)}</td>
+        <td><span class="badge ${a.status==='active'?'badge-green':'badge-yellow'}">${a.status}</span></td>
+        <td>
+          <span class="badge badge-online">${a.connections} online</span>
+        </td>
+        <td>${a.active_channels} channel</td>
+        <td>${a.events_24h} event</td>
+        <td>
+          <button class="btn-ghost btn-sm" onclick="drillApp('${a.app_id}')">Detail →</button>
+        </td>
+      </tr>`).join('')
+    : '<tr><td colspan="7" class="empty">Tidak ada data</td></tr>';
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// CONNECTIONS
+// ════════════════════════════════════════════════════════════════════════════
+async function loadConnections() {
+  const appId = document.getElementById('connAppFilter').value;
+  const targets = appId ? [appId] : apps.map(a => a.app_id);
+
+  let all = [];
+  for (const id of targets) {
+    try {
+      const d = await api(`/api/v1/admin/apps/${id}/connections`);
+      const appName = apps.find(a => a.app_id === id)?.name || id;
+      (d.connections || []).forEach(c => all.push({ ...c, app_id: id, app_name: appName }));
+    } catch {}
+  }
+
+  document.getElementById('conn-total').textContent = all.length;
+  document.getElementById('connCards').style.display = 'grid';
+  document.getElementById('n-conntab').textContent = all.length;
+
+  const tbody = document.getElementById('connTable');
+  if (!all.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty">Tidak ada koneksi aktif.</td></tr>'; return; }
+
+  tbody.innerHTML = all.map((c, i) => {
+    const init = (c.user_id || '?').slice(0, 2).toUpperCase();
+    const dur  = durStr(c.connected_at);
+    return `<tr>
+      <td style="width:36px">
+        <div class="avatar" style="width:28px;height:28px;font-size:10px">${esc(init)}</div>
+      </td>
+      <td>
+        <div style="font-weight:500">${esc(c.user_id || '(anonim)')}</div>
+        <div class="text-muted">${esc(c.app_name)}</div>
+      </td>
+      <td class="mono">${esc(c.socket_id)}</td>
+      <td class="text-muted">${fmtDate(c.connected_at)}</td>
+      <td><span class="badge badge-green">${dur}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// CHANNELS
+// ════════════════════════════════════════════════════════════════════════════
+async function loadChannels() {
+  const appId = document.getElementById('chAppFilter').value;
+  if (!appId) return;
+
+  const d = await api(`/api/v1/admin/apps/${appId}/channels`);
+  const chs = d.channels || [];
+  const el  = document.getElementById('chContent');
+
+  if (!chs.length) {
+    el.innerHTML = '<div class="card"><div class="card-body empty">Tidak ada channel aktif.</div></div>';
+    return;
+  }
+
+  const grouped = { presence: [], private: [], public: [] };
+  chs.forEach(c => (grouped[c.type] || grouped.public).push(c));
+
+  let html = '';
+
+  // Presence channels — tampilkan member
+  if (grouped.presence.length) {
+    html += `<div class="section-title">👥 Presence Channels (${grouped.presence.length})</div>`;
+    grouped.presence.forEach(ch => {
+      const members = ch.members || [];
+      html += `<div class="card" style="margin-bottom:12px">
+        <div class="card-head">
+          <h3 style="display:flex;align-items:center;gap:8px">
+            <span class="ch-icon presence">👥</span>
+            <code>${esc(ch.channel)}</code>
+          </h3>
+          <span class="badge badge-green">${ch.subscriber_count} subscriber · ${members.length} member</span>
+        </div>
+        <div class="card-body">
+          ${members.length
+            ? `<div class="member-grid">${members.map(m => {
+                const name = m.userInfo?.name || m.userId;
+                const init = name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+                return `<div class="member-chip">
+                  <div class="avatar" style="width:26px;height:26px;font-size:10px">${esc(init)}</div>
+                  <div>
+                    <div style="font-size:12px;font-weight:500">${esc(name)}</div>
+                    <div class="text-muted">${esc(m.userId)}</div>
+                  </div>
+                </div>`;
+              }).join('')}</div>`
+            : '<div class="text-muted">Tidak ada member presence.</div>'
+          }
+        </div>
+      </div>`;
+    });
+  }
+
+  // Private + public dalam satu tabel
+  const others = [...grouped.private, ...grouped.public];
+  if (others.length) {
+    html += `<div class="section-title" style="margin-top:8px">📡 Private &amp; Public Channels (${others.length})</div>
+    <div class="card"><div class="tbl-wrap"><table>
+      <thead><tr><th>Channel</th><th>Type</th><th>Subscribers</th></tr></thead>
+      <tbody>${others.map(ch => `<tr>
+        <td>
+          <span class="ch-icon ${ch.type}" style="display:inline-flex;margin-right:8px;width:24px;height:24px;font-size:12px">${ch.type==='private'?'🔒':'🌐'}</span>
+          <code>${esc(ch.channel)}</code>
+        </td>
+        <td><span class="badge ${ch.type==='private'?'badge-blue':'badge-gray'}">${ch.type}</span></td>
+        <td><strong>${ch.subscriber_count}</strong></td>
+      </tr>`).join('')}</tbody>
+    </table></div></div>`;
+  }
+
+  el.innerHTML = html;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// EVENTS
+// ════════════════════════════════════════════════════════════════════════════
+async function loadEvents() {
+  const appId = document.getElementById('evAppFilter').value;
+  if (!appId) return;
+  const limit = document.getElementById('evLimit').value;
+  const appName = apps.find(a => a.app_id === appId)?.name || appId;
+
+  const d = await api(`/api/v1/admin/apps/${appId}/events?limit=${limit}`);
+  const evs = d.events || [];
+
+  document.getElementById('evTitle').textContent = `Event Log — ${appName} (${evs.length})`;
+
+  const tbody = document.getElementById('evTable');
+  if (!evs.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty">Belum ada event.</td></tr>'; return; }
+
+  tbody.innerHTML = evs.map(e => {
+    const type = e.channel.startsWith('presence-') ? 'presence' : e.channel.startsWith('private-') ? 'private' : 'public';
+    return `<tr>
+      <td class="text-muted" style="white-space:nowrap">${fmtDate(e.created_at)}</td>
+      <td><code>${esc(e.channel)}</code></td>
+      <td><strong style="color:var(--primary)">${esc(e.event)}</strong></td>
+      <td><span class="badge ${type==='presence'?'badge-green':type==='private'?'badge-blue':'badge-gray'}">${type}</span></td>
+      <td>${e.delivered_to}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// DRILL INTO APP
+// ════════════════════════════════════════════════════════════════════════════
+function drillApp(appId) {
+  ['connAppFilter','chAppFilter','evAppFilter'].forEach(id => {
+    document.getElementById(id).value = appId;
+  });
+  showPane('connections', document.querySelector('[data-pane="connections"]'));
+  loadConnections();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// AUTO REFRESH
+// ════════════════════════════════════════════════════════════════════════════
+function startAutoRefresh() {
+  if (autoTimer) clearInterval(autoTimer);
+  autoTimer = setInterval(() => {
+    if (document.getElementById('autoRefresh').checked) refreshAll();
+  }, 5000);
+  refreshAll();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// UI
+// ════════════════════════════════════════════════════════════════════════════
+function showPane(name, navEl) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  if (navEl) navEl.classList.add('active');
+  document.getElementById('pane-'+name).classList.add('active');
+
+  // Load data on pane switch
+  if (name === 'connections')  loadConnections();
+  if (name === 'channels')     loadChannels();
+  if (name === 'events')       loadEvents();
+  if (name === 'apps')         loadApps();
+  if (name === 'credentials')  loadCredentials();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// CREDENTIALS & TOKEN
+// ════════════════════════════════════════════════════════════════════════════
+function loadCredentials() {
+  const appId = document.getElementById('credAppSelect').value;
+  const el    = document.getElementById('credContent');
+  if (!appId) {
+    el.innerHTML = '<div class="card"><div class="card-body empty">Pilih app di dropdown atas.</div></div>';
+    return;
+  }
+  const app = apps.find(a => a.app_id === appId);
+  if (!app) return;
+
+  el.innerHTML = `
+    <!-- API Key -->
+    <div class="card">
+      <div class="card-head"><h3>🔌 Kredensial Koneksi</h3>
+        <span style="font-size:11px;color:var(--muted)">Dipakai client saat connect WebSocket &amp; publish REST</span>
+      </div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:12px">
+
+        <div class="cred-box">
+          <div class="cred-label">App ID</div>
+          <div class="cred-row">
+            <div class="cred-value">${esc(app.app_id)}</div>
+            <button class="copy-btn" onclick="copyVal('${esc(app.app_id)}',this)">Copy</button>
+          </div>
+        </div>
+
+        <div class="cred-box">
+          <div class="cred-label">API Key <span style="color:var(--success);font-weight:700">(publik — untuk connect &amp; publish)</span></div>
+          <div class="cred-row">
+            <div class="cred-value">${esc(app.api_key)}</div>
+            <button class="copy-btn" onclick="copyVal('${esc(app.api_key)}',this)">Copy</button>
+          </div>
+        </div>
+
+        <div class="cred-box">
+          <div class="cred-label">JWT Secret <span style="color:var(--warning)">(tersimpan enkripsi — tidak bisa dilihat, hanya bisa di-rotate)</span></div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+            <div class="cred-value" style="color:var(--muted);flex:1">••••••••••••••••••••••••••••••••</div>
+            <button class="copy-btn" style="color:var(--warning);border-color:var(--warning)" onclick="confirmRotateJwt('${appId}','${esc(app.name)}')">🔄 Rotate JWT Secret</button>
+          </div>
+        </div>
+
+        <div class="cred-box">
+          <div class="cred-label">API Secret <span style="color:var(--warning)">(tersimpan hash — tidak bisa dilihat, hanya bisa di-rotate)</span></div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+            <div class="cred-value" style="color:var(--muted);flex:1">••••••••••••••••••••••••••••••••</div>
+            <button class="copy-btn" style="color:var(--warning);border-color:var(--warning)" onclick="confirmRotateApi('${appId}','${esc(app.name)}')">🔄 Rotate API Secret</button>
+          </div>
+        </div>
+
+        <div style="font-size:11px;color:var(--muted);background:var(--s2);border-radius:6px;padding:10px 12px">
+          <strong style="color:var(--text)">Cara pakai di client (JavaScript):</strong><br/>
+          <code style="display:block;margin-top:6px;white-space:pre;color:var(--warning);font-size:10px">const socket = io('${BASE}', {
+  auth: { app_key: '${esc(app.api_key)}', token: '<JWT dari backend>' },
+});</code>
+        </div>
+      </div>
+    </div>
+
+    <!-- Token Generator -->
+    <div class="card">
+      <div class="card-head">
+        <h3>🎫 Generate Test Token (JWT)</h3>
+        <span style="font-size:11px;color:var(--warning)">⚠️ Untuk testing saja — produksi: generate di backend</span>
+      </div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div>
+            <label>User ID (sub)</label>
+            <input id="tkUserId" value="user_test_1" />
+          </div>
+          <div>
+            <label>Nama (user_info.name)</label>
+            <input id="tkUserName" value="Test User" />
+          </div>
+        </div>
+
+        <div>
+          <label>Channels yang diizinkan (satu per baris)</label>
+          <textarea id="tkChannels" rows="4" placeholder="private-orders.user_test_1&#10;presence-room.lobby&#10;private-notif.user_test_1"></textarea>
+          <div style="font-size:10px;color:var(--muted);margin-top:4px">
+            Channel public tidak perlu dicantumkan. Prefix <code>private-</code> atau <code>presence-</code> untuk channel terbatas.
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div>
+            <label>TTL (menit, maks 1440 = 24 jam)</label>
+            <input id="tkTtl" type="number" value="60" min="1" max="1440" />
+          </div>
+          <div style="display:flex;align-items:flex-end">
+            <button class="btn-primary btn-full" onclick="generateToken('${appId}')">⚡ Generate Token</button>
+          </div>
+        </div>
+
+        <div id="tokenResult-${appId}" style="display:none">
+          <div class="cred-label" style="margin-bottom:8px">Token yang dihasilkan</div>
+
+          <div class="token-output" style="margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <span style="font-size:11px;color:var(--primary);font-weight:600">JWT Token</span>
+              <button class="copy-btn" id="copyTokBtn-${appId}" onclick="copyTokenResult('${appId}')">Copy Token</button>
+            </div>
+            <textarea id="tokenVal-${appId}" rows="4" readonly style="width:100%;background:transparent;border:none;font-family:monospace;font-size:10px;resize:none;color:var(--text);line-height:1.5"></textarea>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+            <div class="cred-box">
+              <div class="cred-label">API Key (untuk auth)</div>
+              <div class="cred-row">
+                <div class="cred-value" id="tkApiKey-${appId}"></div>
+                <button class="copy-btn" id="copyApiBtn-${appId}" onclick="copyVal(document.getElementById('tkApiKey-${appId}').textContent, document.getElementById('copyApiBtn-${appId}'))">Copy</button>
+              </div>
+            </div>
+            <div class="cred-box">
+              <div class="cred-label">Token berlaku</div>
+              <div class="cred-value" id="tkExpiry-${appId}" style="color:var(--success)"></div>
+            </div>
+          </div>
+
+          <div class="cred-box">
+            <div class="cred-label">Payload (decoded)</div>
+            <pre id="tkPayload-${appId}" style="font-size:10px;color:var(--muted);white-space:pre-wrap;margin-top:4px"></pre>
+          </div>
+
+          <div style="font-size:11px;color:var(--muted);background:var(--s2);border-radius:6px;padding:10px 12px;margin-top:8px">
+            <strong style="color:var(--text)">Quick connect (copy ke browser console / demo.html):</strong>
+            <pre id="tkSnippet-${appId}" style="font-size:10px;color:var(--warning);white-space:pre-wrap;margin-top:6px;line-height:1.6"></pre>
+            <button class="copy-btn" style="margin-top:6px" onclick="copyVal(document.getElementById('tkSnippet-${appId}').textContent, this)">Copy snippet</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function generateToken(appId) {
+  const userId   = document.getElementById('tkUserId').value.trim()   || 'user_test';
+  const userName = document.getElementById('tkUserName').value.trim() || 'Test User';
+  const rawChs   = document.getElementById('tkChannels').value.trim();
+  const channels = rawChs ? rawChs.split('\n').map(s=>s.trim()).filter(Boolean) : [];
+  const ttl      = parseInt(document.getElementById('tkTtl').value) || 60;
+
+  try {
+    const d = await apiPost(`/api/v1/admin/apps/${appId}/tokens`, {
+      userId, channels, userInfo: { name: userName }, ttlMinutes: ttl,
+    });
+
+    const res    = document.getElementById(`tokenResult-${appId}`);
+    const expiry = new Date(d.payload.exp * 1000).toLocaleString('id-ID');
+
+    document.getElementById(`tokenVal-${appId}`).value   = d.token;
+    document.getElementById(`tkApiKey-${appId}`).textContent = d.api_key;
+    document.getElementById(`tkExpiry-${appId}`).textContent = expiry;
+    document.getElementById(`tkPayload-${appId}`).textContent = JSON.stringify(d.payload, null, 2);
+    document.getElementById(`tkSnippet-${appId}`).textContent =
+      `const socket = io('${BASE}', {\n  auth: {\n    app_key: '${d.api_key}',\n    token: '${d.token}',\n  },\n});`;
+
+    res.style.display = 'block';
+  } catch(e) {
+    alert('Generate token gagal: ' + e.message);
+  }
+}
+
+function copyTokenResult(appId) {
+  const val = document.getElementById(`tokenVal-${appId}`).value;
+  copyVal(val, document.getElementById(`copyTokBtn-${appId}`));
+}
+
+function copyVal(val, btn) {
+  navigator.clipboard.writeText(val).then(() => {
+    if (btn) {
+      const orig = btn.textContent;
+      btn.textContent = '✓ Copied!';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 1500);
+    }
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// UTILS
+// ════════════════════════════════════════════════════════════════════════════
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function now() {
+  return new Date().toLocaleTimeString('id-ID',{hour12:false});
+}
+function fmtDate(d) {
+  if (!d) return '–';
+  return new Date(d).toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+function durStr(since) {
+  const secs = Math.max(0, Math.floor((Date.now() - new Date(since)) / 1000));
+  if (secs < 60)   return secs + 'd';
+  if (secs < 3600) return Math.floor(secs/60) + 'm';
+  return Math.floor(secs/3600) + 'h ' + Math.floor((secs%3600)/60) + 'm';
+}
+function show(id) { document.getElementById(id).style.display = ''; }
+function hide(id) { document.getElementById(id).style.display = 'none'; }
+
+// ════════════════════════════════════════════════════════════════════════════
+// APPS TABLE (update untuk tampilkan tombol aksi)
+// ════════════════════════════════════════════════════════════════════════════
+// Override bagian render appsTable di loadApps()
+function renderAppsTable() {
+  document.getElementById('appsTable').innerHTML = apps.length
+    ? apps.map(a => `<tr>
+        <td class="mono">${esc(a.app_id)}</td>
+        <td><strong>${esc(a.name)}</strong></td>
+        <td class="mono" style="font-size:10px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(a.api_key)}">${esc(a.api_key)}</td>
+        <td><span class="badge badge-gray">${a.jwt_alg||'HS256'}</span></td>
+        <td><span class="badge ${a.status==='active'?'badge-green':'badge-yellow'}">${a.status}</span></td>
+        <td class="text-muted">${fmtDate(a.created_at)}</td>
+        <td style="white-space:nowrap">
+          <button class="btn-ghost btn-sm" onclick="goToCredentials('${a.app_id}')" title="Lihat Credentials">🔑</button>
+          <button class="btn-ghost btn-sm" style="color:var(--warning)" onclick="confirmRotateJwt('${a.app_id}','${esc(a.name)}')" title="Rotate JWT Secret">🔄 JWT</button>
+          <button class="btn-ghost btn-sm" style="color:var(--warning)" onclick="confirmRotateApi('${a.app_id}','${esc(a.name)}')" title="Rotate API Secret">🔄 API</button>
+        </td>
+      </tr>`).join('')
+    : '<tr><td colspan="7" class="empty">Tidak ada app</td></tr>';
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// CREATE APP
+// ════════════════════════════════════════════════════════════════════════════
+function showCreateModal() {
+  document.getElementById('newAppName').value = '';
+  document.getElementById('newAppId').value   = '';
+  document.getElementById('newAppJwtSecret').value = '';
+  document.getElementById('newAppAlg').value  = 'HS256';
+  document.getElementById('createResult').style.display = 'none';
+  document.getElementById('btnCreate').disabled = false;
+  document.getElementById('btnCreate').textContent = '✨ Buat App';
+  showModal('modalCreate');
+}
+
+async function doCreateApp() {
+  const name      = document.getElementById('newAppName').value.trim();
+  const app_id    = document.getElementById('newAppId').value.trim() || undefined;
+  const jwt_alg   = document.getElementById('newAppAlg').value;
+  const jwtSecret = document.getElementById('newAppJwtSecret').value.trim() || undefined;
+
+  if (!name) { alert('Nama app wajib diisi.'); return; }
+
+  document.getElementById('btnCreate').disabled = true;
+  document.getElementById('btnCreate').textContent = 'Membuat…';
+
+  try {
+    const d = await apiPost('/api/v1/admin/apps', { name, app_id, jwt_alg, jwt_secret: jwtSecret });
+    const a = d.app;
+
+    closeModal('modalCreate');
+    showCredModal('App Baru Dibuat — Simpan Kredensial!', [
+      { label:'App ID',    val: a.app_id,     desc:'' },
+      { label:'Nama',      val: a.name,        desc:'' },
+      { label:'API Key',   val: a.api_key,     desc:'Publik — untuk connect WebSocket & publish REST' },
+      { label:'API Secret',val: a.api_secret,  desc:'RAHASIA — hanya untuk publish dari backend' },
+      { label:'JWT Secret',val: a.jwt_secret,  desc:'RAHASIA — untuk sign capability token user' },
+      { label:'JWT Alg',   val: a.jwt_alg,     desc:'' },
+    ]);
+
+    await loadApps(); // refresh list
+  } catch(e) {
+    document.getElementById('btnCreate').disabled = false;
+    document.getElementById('btnCreate').textContent = '✨ Buat App';
+    document.getElementById('createResult').style.display = 'block';
+    document.getElementById('createResult').innerHTML =
+      `<div class="warn-banner" style="border-color:var(--danger)">❌ ${esc(e.message)}</div>`;
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// ROTATE SECRETS
+// ════════════════════════════════════════════════════════════════════════════
+async function confirmRotateJwt(appId, appName) {
+  if (!confirm(`Rotate JWT Secret untuk "${appName}"?\n\nSemua token klien yang sudah ada akan TIDAK VALID dan harus diperbarui di sisi backend/klien.`)) return;
+  try {
+    const d = await apiPost(`/api/v1/admin/apps/${appId}/rotate-jwt-secret`, {});
+    showCredModal('JWT Secret Baru — Simpan Sekarang!', [
+      { label:'JWT Secret (BARU)', val: d.jwt_secret, desc:'Perbarui di backend app Anda segera' },
+    ]);
+  } catch(e) { alert('Rotate JWT gagal: ' + e.message); }
+}
+
+async function confirmRotateApi(appId, appName) {
+  if (!confirm(`Rotate API Secret untuk "${appName}"?\n\nPublish dari backend menggunakan API Secret lama akan GAGAL.`)) return;
+  try {
+    const d = await apiPost(`/api/v1/admin/apps/${appId}/rotate-api-secret`, {});
+    showCredModal('API Secret Baru — Simpan Sekarang!', [
+      { label:'API Secret (BARU)', val: d.api_secret, desc:'Perbarui di backend app Anda segera' },
+    ]);
+  } catch(e) { alert('Rotate API Secret gagal: ' + e.message); }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODAL HELPERS
+// ════════════════════════════════════════════════════════════════════════════
+function showModal(id)  { document.getElementById(id).classList.remove('hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+function showCredModal(title, fields) {
+  document.getElementById('modalCredTitle').textContent = title;
+  document.getElementById('modalCredContent').innerHTML = `
+    <div class="reveal-box">
+      <div class="reveal-title">🔐 ${esc(title)}</div>
+      ${fields.map(f => `
+        <div class="reveal-item">
+          <label>${esc(f.label)}${f.desc ? ` <span style="color:var(--muted);font-weight:400;text-transform:none">(${esc(f.desc)})</span>` : ''}</label>
+          <div class="val-row">
+            <input value="${esc(f.val)}" readonly />
+            <button class="copy-btn" onclick="copyVal('${esc(f.val)}',this)">Copy</button>
+          </div>
+        </div>`).join('')}
+    </div>`;
+  showModal('modalCred');
+}
+
+function goToCredentials(appId) {
+  document.getElementById('credAppSelect').value = appId;
+  showPane('credentials', document.querySelector('[data-pane="credentials"]'));
+  loadCredentials();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// Auto-load jika admin key sudah ada
+document.addEventListener('DOMContentLoaded', () => {
+  // Coba load otomatis jika ada query param ?key=xxx
+  const params = new URLSearchParams(location.search);
+  if (params.get('key')) {
+    document.getElementById('adminKey').value = params.get('key');
+    if (params.get('url')) document.getElementById('serverUrl').value = params.get('url');
+    loadAll();
+  }
+});
+</script>
+</body>
+</html>
